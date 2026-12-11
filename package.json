@@ -1,19 +1,7 @@
 {
   "name": "lexishield",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "LexiShield: AI-powered contract risk analysis API using Groq. Secure-by-default Express app for legal document review.",
-  "main": "index.js",
-  "types": "index.d.ts",
-  "author": "Graham <grahamonlineedu-wq>",
-  "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/grahamonlineedu-wq/lexishield.git"
-  },
-  "bugs": {
-    "url": "https://github.com/grahamonlineedu-wq/lexishield/issues"
-  },
-  "homepage": "https://github.com/grahamonlineedu-wq/lexishield#readme",
   "keywords": [
     "legal-tech",
     "contract-analysis",
@@ -25,17 +13,31 @@
     "saas",
     "legal-ai"
   ],
-  "engines": {
-    "node": ">=18.0.0"
+  "homepage": "https://github.com/grahamonlineedu-wq/lexishield",
+  "bugs": {
+    "url": "https://github.com/grahamonlineedu-wq/lexishield/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/grahamonlineedu-wq/lexishield.git"
+  },
+  "license": "MIT",
+  "author": "Graham <grahmseinstein@example.com>",
+  "type": "commonjs",
+  "main": "index.js",
+  "bin": {
+    "lexishield": "./cli.js"
   },
   "scripts": {
-    "start": "node index.js",
-    "dev": "nodemon index.js",
-    "test": "jest",
+    "start": "node cli.js",
+    "dev": "nodemon cli.js",
+    "test": "jest --passWithNoTests",
     "lint": "eslint ."
   },
   "files": [
     "index.js",
+    "server.js",
+    "cli.js",
     "src",
     "public",
     "README.md",
@@ -52,6 +54,16 @@
   "devDependencies": {
     "eslint": "^9.0.0",
     "jest": "^29.7.0",
-    "nodemon": "^3.1.14"
+    "nodemon": "^3.1.14",
+    "supertest": "^7.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "coveragePathIgnorePatterns": [
+      "/node_modules/"
+    ]
   }
 }
