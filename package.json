@@ -1,6 +1,6 @@
 {
   "name": "lexishield",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "LexiShield: AI-powered contract risk analysis API using Groq. Secure-by-default Express app for legal document review.",
   "keywords": [
     "legal-tech",
