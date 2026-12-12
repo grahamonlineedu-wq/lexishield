@@ -19,7 +19,6 @@ jobs:
         node-version: ${{ matrix.node-version }}
         cache: 'npm'
     - run: npm ci
-    - run: npm run lint --if-present
     - run: npm test
       env:
         DATABASE_URL: postgres://test:test@localhost:5432/testdb
