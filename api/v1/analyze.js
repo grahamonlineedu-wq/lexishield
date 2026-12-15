@@ -1,77 +1,18 @@
 import Groq from 'groq-sdk'
 
-export const config = {
-  maxDuration: 60,
-}
+export const config = { maxDuration: 60 }
 
 export default async function handler(req, res) {
-  if (req.method !== 'POST') {
-    res.setHeader('Allow', ['POST'])
-    return res.status(405).json({
-      error: 'Method Not Allowed',
-      message: 'Only POST requests accepted'
-    })
-  }
-
-  if (!process.env.GROQ_API_KEY) {
-    console.error('GROQ_API_KEY missing in environment')
-    return res.status(500).json({
-      error: 'Server configuration error',
-      message: 'API key not configured. Add GROQ_API_KEY in Vercel.' 
-    })
-  }
-
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' })
+  if (!process.env.GROQ_API_KEY) return res.status(500).json({ error: 'Server configuration error' })
+  
   const { document } = req.body
-
-  if (!document || typeof document !== 'string') {
-    return res.status(400).json({
-      error: 'Bad Request',
-      message: 'Missing or invalid "document" field. Must be a string.' 
-    })
-  }
-
-  if (document.length < 20) {
-    return res.status(400).json({
-      error: 'Bad Request',
-      message: 'Document too short. Minimum 20 characters.'
-    })
-  }
-
-  if (document.length > 50000) {
-    return res.status(400).json({
-      error: 'Bad Request',
-      message: 'Document too long. Maximum 50,000 characters.'
-    })
-  }
+  if (!document) return res.status(400).json({ error: 'Missing document field' })
 
   try {
-    const groq = new Groq({
-      apiKey: process.env.GROQ_API_KEY
-    })
-
-    const prompt = `You are LexiShield, a legal AI assistant. Analyze this contract for risks.
-
-Return ONLY valid JSON with this exact structure:
-{
-  "risk_score": number 0-100,
-  "risk_level": "Low" | "Medium" | "High" | "Critical",
-  "summary": "2-3 sentence summary of key risks",
-  "clauses": [
-    {
-      "type": "Liability" | "Termination" | "IP" | "Payment" | "Confidentiality" | "Other",
-      "risk": "High" | "Medium" | "Low",
-      "text": "Exact clause text from document",
-      "explanation": "Why this is risky and what to do"
-    }
-  ]
-}
-
-Document to analyze:
-"""
-${document}
-"""`
-
+    const groq = new Groq({ apiKey: process.env.GROQ_API_KEY })
     const completion = await groq.chat.completions.create({
+<<<<<<< HEAD
       messages: [{ role: 'user', content: prompt }],
       model: 'model: llama-3.3-70b-specdec', // UPDATED MODEL
       temperature: 0.1,
@@ -129,5 +70,15 @@ ${document}
       error: 'Analysis failed',
       message: error.message || 'Unknown error occurred'
     })
+=======
+      messages: [{ role: 'user', content: `Analyze this contract and return JSON: ${document}` }],
+      model: 'llama-3.3-70b-specdec',
+      response_format: { type: 'json_object' }
+    })
+    const result = JSON.parse(completion.choices[0].message.content)
+    return res.status(200).json({ success: true, data: result })
+  } catch (err) {
+    return res.status(500).json({ error: 'Analysis failed', message: err.message })
+>>>>>>> fd90000cc4581f663d93dbf7d4996b23530eaec4
   }
 }
