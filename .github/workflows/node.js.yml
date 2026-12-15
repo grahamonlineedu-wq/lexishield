@@ -1,4 +1,4 @@
-name: Node.js CI
+name: node.js CI
 
 on:
   push:
@@ -20,6 +20,3 @@ jobs:
         cache: 'npm'
     - run: npm ci
     - run: npm test
-      env:
-        DATABASE_URL: postgres://test:test@localhost:5432/testdb
-        GROQ_API_KEY: gsk_test_key_for_ci
