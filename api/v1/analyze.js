@@ -1,11 +1,10 @@
 import Groq from 'groq-sdk'
 
 export const config = {
-  maxDuration: 60, // Vercel timeout - 60s for Pro, 10s for Hobby
+  maxDuration: 60,
 }
 
 export default async function handler(req, res) {
-  // 1. Only allow POST
   if (req.method !== 'POST') {
     res.setHeader('Allow', ['POST'])
     return res.status(405).json({
@@ -14,16 +13,14 @@ export default async function handler(req, res) {
     })
   }
 
-  // 2. Check API key exists
   if (!process.env.GROQ_API_KEY) {
     console.error('GROQ_API_KEY missing in environment')
     return res.status(500).json({
       error: 'Server configuration error',
-      message: 'API key not configured. Contact support.'
+      message: 'API key not configured. Add GROQ_API_KEY in Vercel.' 
     })
   }
 
-  // 3. Validate body
   const { document } = req.body
 
   if (!document || typeof document !== 'string') {
@@ -47,7 +44,6 @@ export default async function handler(req, res) {
     })
   }
 
-  // 4. Call Groq
   try {
     const groq = new Groq({
       apiKey: process.env.GROQ_API_KEY
@@ -76,16 +72,11 @@ ${document}
 """`
 
     const completion = await groq.chat.completions.create({
-      messages: [
-        {
-          role: 'user',
-          content: prompt
-        }
-      ],
-      model: 'llama-3.1-70b-versatile', // Fast + accurate
-      temperature: 0.1, // Low temp = consistent JSON
+      messages: [{ role: 'user', content: prompt }],
+      model: 'llama-3.3-70b-versatile', // UPDATED MODEL
+      temperature: 0.1,
       max_tokens: 2048,
-      response_format: { type: 'json_object' } // Force JSON mode
+      response_format: { type: 'json_object' }
     })
 
     const analysisText = completion.choices[0]?.message?.content
@@ -96,17 +87,15 @@ ${document}
 
     const analysis = JSON.parse(analysisText)
 
-    // 5. Validate response shape
     if (typeof analysis.risk_score !== 'number' || !analysis.clauses) {
       throw new Error('Groq returned invalid JSON structure')
     }
 
-    // 6. Success
     return res.status(200).json({
       success: true,
       data: analysis,
       meta: {
-        model: 'llama-3.1-70b-versatile',
+        model: 'llama-3.3-70b-versatile',
         analyzed_at: new Date().toISOString(),
         char_count: document.length
       }
@@ -115,11 +104,10 @@ ${document}
   } catch (error) {
     console.error('Groq API error:', error)
 
-    // Handle specific Groq errors
     if (error.status === 401) {
       return res.status(500).json({
         error: 'Authentication failed',
-        message: 'Invalid API key'
+        message: 'Invalid Groq API key'
       })
     }
 
@@ -127,6 +115,13 @@ ${document}
       return res.status(429).json({
         error: 'Rate limit exceeded',
         message: 'Too many requests. Try again in 60 seconds.'
+      })
+    }
+
+    if (error.status === 400 && error.code === 'model_decommissioned') {
+      return res.status(500).json({
+        error: 'Model unavailable',
+        message: 'The AI model was decommissioned. Contact support.'
       })
     }
 
