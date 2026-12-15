@@ -23,7 +23,7 @@ export default async function handler(req, res) {
         role: 'user', 
         content: `You are a legal AI. Analyze this contract and return ONLY valid JSON with keys: risk_score (0-100), risk_level (Low/Medium/High), summary, clauses (array of {type, risk, text, explanation}). Contract: ${document}` 
       }],
-      model: 'llama-3.1-70b-versatile',
+      model: 'mixtral-8x7b-32768',
       response_format: { type: 'json_object' },
       temperature: 0.1
     })
