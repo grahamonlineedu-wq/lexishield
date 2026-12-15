@@ -5,7 +5,7 @@ export const config = { maxDuration: 60 }
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' })
   if (!process.env.GROQ_API_KEY) return res.status(500).json({ error: 'Server configuration error' })
-  
+
   const { document } = req.body
   if (!document) return res.status(400).json({ error: 'Missing document field' })
 
@@ -36,7 +36,7 @@ export default async function handler(req, res) {
       success: true,
       data: analysis,
       meta: {
-        model: 'llama-3.3-70b-specdec',
+        model: 'model: mixtral-8x7b-32768',
         analyzed_at: new Date().toISOString(),
         char_count: document.length
       }
