@@ -73,7 +73,7 @@ ${document}
 
     const completion = await groq.chat.completions.create({
       messages: [{ role: 'user', content: prompt }],
-      model: 'llama-3.3-70b-versatile', // UPDATED MODEL
+      model: 'model: llama-3.3-70b-specdec', // UPDATED MODEL
       temperature: 0.1,
       max_tokens: 2048,
       response_format: { type: 'json_object' }
@@ -95,7 +95,7 @@ ${document}
       success: true,
       data: analysis,
       meta: {
-        model: 'llama-3.3-70b-versatile',
+        model: 'llama-3.3-70b-specdec',
         analyzed_at: new Date().toISOString(),
         char_count: document.length
       }
