@@ -14,7 +14,7 @@ export default async function handler(req, res) {
     const completion = await groq.chat.completions.create({
 <<<<<<< HEAD
       messages: [{ role: 'user', content: prompt }],
-      model: 'model: llama-3.3-70b-specdec', // UPDATED MODEL
+      model: 'model: llama-3.1-70b-versatile', // UPDATED MODEL
       temperature: 0.1,
       max_tokens: 2048,
       response_format: { type: 'json_object' }
@@ -72,7 +72,7 @@ export default async function handler(req, res) {
     })
 =======
       messages: [{ role: 'user', content: `Analyze this contract and return JSON: ${document}` }],
-      model: 'llama-3.3-70b-specdec',
+      model: 'llama-3.1-70b-versatile',
       response_format: { type: 'json_object' }
     })
     const result = JSON.parse(completion.choices[0].message.content)
