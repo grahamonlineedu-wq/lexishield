@@ -13,7 +13,7 @@ export default async function handler(req, res) {
     const groq = new Groq({ apiKey: process.env.GROQ_API_KEY })
     const completion = await groq.chat.completions.create({
       messages: [{ role: 'user', content: `Analyze this contract and return JSON: ${document}` }],
-      model: 'llama-3.3-70b-versatile',
+      model: 'llama-3.3-70b-specdec',
       response_format: { type: 'json_object' }
     })
     const result = JSON.parse(completion.choices[0].message.content)
