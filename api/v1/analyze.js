@@ -1,3 +1,16 @@
+import { Ratelimit } from '@upstash/ratelimit'
+import { Redis } from '@upstash/redis'
+
+const ratelimit = new Ratelimit({
+  redis: Redis.fromEnv(),
+  limiter: Ratelimit.slidingWindow(10, '1 h'), // 10 requests per hour per IP
+})
+
+export default async function handler(req, res) {
+  const ip = req.headers['x-forwarded-for'] ?? '127.0.0.1'
+  const { success } = await ratelimit.limit(ip)
+  if (!success) return res.status(429).json({ error: 'Rate limit: 10/hour' })
+
 import Groq from 'groq-sdk'
 
 export const config = {
@@ -17,14 +30,14 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
-  
+
   if (req.method === 'OPTIONS') return res.status(200).end()
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method Not Allowed' })
   }
 
   if (!process.env.GROQ_API_KEY) {
-    return res.status(500).json({ 
+    return res.status(500).json({
       error: 'Server configuration error',
       message: 'GROQ_API_KEY missing. Add it in Vercel → Settings → Environment Variables'
     })
@@ -32,14 +45,14 @@ export default async function handler(req, res) {
 
   const { document } = req.body
   if (!document || typeof document !== 'string' || document.length < 10) {
-    return res.status(400).json({ 
+    return res.status(400).json({
       error: 'Bad Request',
       message: 'Send JSON: {"document": "contract text min 10 chars"}'
     })
   }
 
   const groq = new Groq({ apiKey: process.env.GROQ_API_KEY })
-  
+
   // Try each model until one works
   for (const model of MODEL_CHAIN) {
     try {

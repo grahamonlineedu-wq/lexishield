@@ -1,70 +1,21 @@
 {
   "name": "lexishield",
-  "version": "1.0.4",
-  "description": "LexiShield: AI-powered contract risk analysis API using Groq. Secure-by-default Express app for legal document review.",
-  "keywords": [
-    "legal-tech",
-    "contract-analysis",
-    "ai",
-    "groq",
-    "risk-analysis",
-    "express",
-    "neon",
-    "saas",
-    "legal-ai"
-  ],
-  "homepage": "https://github.com/grahamonlineedu-wq/lexishield",
-  "bugs": {
-    "url": "https://github.com/grahamonlineedu-wq/lexishield/issues"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/grahamonlineedu-wq/lexishield.git"
-  },
-  "license": "MIT",
-  "author": "Graham <grahmseinstein@example.com>",
-  "type": "commonjs",
-  "main": "index.js",
-  "bin": {
-    "lexishield": "./cli.js"
+  "version": "1.0.0",
+  "description": "Lexishield - AI Powered Document Analyzer",
+  "type": "module",
+  "engines": {
+    "node": ">=18.x"
   },
   "scripts": {
-    "start": "node cli.js",
-    "dev": "nodemon cli.js",
-    "test": "jest --passWithNoTests",
-    "lint": "eslint ."
+    "dev": "vercel dev",
+    "build": "echo 'No build step required'",
+    "start": "vercel dev"
   },
-  "files": [
-    "index.js",
-    "server.js",
-    "cli.js",
-    "src",
-    "public",
-    "README.md",
-    "LICENSE"
-  ],
   "dependencies": {
-    "@neondatabase/serverless": "^0.10.4",
-    "dotenv": "^16.4.7",
-    "express": "^4.21.2",
-    "express-rate-limit": "^8.7.2",
-    "groq-sdk": "^0.15.0",
-    "helmet": "^8.3.0",
-    "lexishield": "^1.0.4"
+    "@upstash/ratelimit": "^1.1.0",
+    "@upstash/redis": "^1.31.0"
   },
   "devDependencies": {
-    "eslint": "^9.0.0",
-    "jest": "^29.7.0",
-    "nodemon": "^3.1.14",
-    "supertest": "^7.0.0"
-  },
-  "engines": {
-    "node": ">=18.0.0"
-  },
-  "jest": {
-    "testEnvironment": "node",
-    "coveragePathIgnorePatterns": [
-      "/node_modules/"
-    ]
+    "@vercel/node": "^3.0.0"
   }
 }
