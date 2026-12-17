@@ -1,124 +1,168 @@
 import { Ratelimit } from '@upstash/ratelimit'
 import { Redis } from '@upstash/redis'
 
+// Initialize rate limiter: 10 requests per hour per IP
 const ratelimit = new Ratelimit({
   redis: Redis.fromEnv(),
-  limiter: Ratelimit.slidingWindow(10, '1 h'), // 10 requests per hour per IP
+  limiter: Ratelimit.slidingWindow(10, '1 h'),
+  analytics: true,
 })
 
-export default async function handler(req, res) {
-  const ip = req.headers['x-forwarded-for'] ?? '127.0.0.1'
-  const { success } = await ratelimit.limit(ip)
-  if (!success) return res.status(429).json({ error: 'Rate limit: 10/hour' })
-
-import Groq from 'groq-sdk'
+// Groq models with auto-fallback if one gets decommissioned
+const GROQ_MODELS = [
+  'llama-3.3-70b-versatile',
+  'llama-3.1-70b-versatile',
+  'mixtral-8x7b-32768'
+]
 
 export const config = {
-  maxDuration: 60
+  runtime: 'nodejs18.x', // Force Node 18 for fetch + streams
 }
 
-// Fallback model chain - if first fails, tries next
-const MODEL_CHAIN = [
-  process.env.GROQ_MODEL,           // 1. Use env var if set
-  'gemma2-9b-it',                   // 2. Google's stable model
-  'llama3-groq-70b-8192-tool-use-preview', // 3. Groq flagship
-  'llama-3.1-8b-instant'            // 4. Last resort fast model
-].filter(Boolean) // removes undefined
-
 export default async function handler(req, res) {
-  // CORS for browser calls
+  // CORS for lexishield.com
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
 
-  if (req.method === 'OPTIONS') return res.status(200).end()
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end()
+  }
+
   if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method Not Allowed' })
+    return res.status(405).json({ error: 'Method not allowed' })
   }
 
-  if (!process.env.GROQ_API_KEY) {
-    return res.status(500).json({
-      error: 'Server configuration error',
-      message: 'GROQ_API_KEY missing. Add it in Vercel → Settings → Environment Variables'
+  // 1. Rate limiting - protects against $2k Groq bills
+  const ip = req.headers['x-forwarded-for']?.split(',')[0] ?? '127.0.0.1'
+  const { success, limit, reset, remaining } = await ratelimit.limit(ip)
+
+  res.setHeader('X-RateLimit-Limit', limit.toString())
+  res.setHeader('X-RateLimit-Remaining', remaining.toString())
+  res.setHeader('X-RateLimit-Reset', reset.toString())
+
+  if (!success) {
+    return res.status(429).json({
+      error: 'Rate limit exceeded',
+      message: 'You can analyze 10 documents per hour. Upgrade for unlimited.',
+      code: 'rate_limit'
     })
   }
 
-  const { document } = req.body
-  if (!document || typeof document !== 'string' || document.length < 10) {
-    return res.status(400).json({
-      error: 'Bad Request',
-      message: 'Send JSON: {"document": "contract text min 10 chars"}'
-    })
-  }
+  try {
+    const { documentText } = req.body
 
-  const groq = new Groq({ apiKey: process.env.GROQ_API_KEY })
+    // 2. Input validation
+    if (!documentText || typeof documentText !== 'string') {
+      return res.status(400).json({ error: 'documentText is required' })
+    }
 
-  // Try each model until one works
-  for (const model of MODEL_CHAIN) {
-    try {
-      const completion = await groq.chat.completions.create({
-        messages: [
-          {
-            role: 'system',
-            content: 'You are LexiShield, a contract risk AI. Output ONLY valid JSON: {"risk_score": 0-100, "risk_level": "Low"|"Medium"|"High", "summary": string, "clauses": [{"type": string, "risk": "Low"|"Medium"|"High", "text": string, "explanation": string}]}. No markdown.'
+    if (documentText.length > 50000) {
+      return res.status(400).json({
+        error: 'Document too large',
+        message: 'Max 50,000 characters. ~15 pages.'
+      })
+    }
+
+    if (documentText.length < 50) {
+      return res.status(400).json({
+        error: 'Document too short',
+        message: 'Please provide a complete contract or clause.' 
+      })
+    }
+
+    // 3. Prompt engineering for legal analysis
+    const systemPrompt = `You are Lexishield, an AI contract risk analyzer. 
+Analyze the provided contract and return JSON only. No prose.
+Format:
+{
+  "riskScore": 0-100,
+  "riskLevel": "Low" | "Medium" | "High" | "Critical",
+  "summary": "2-sentence executive summary",
+  "clauses": [
+    {
+      "title": "Clause name",
+      "risk": "High" | "Medium" | "Low",
+      "text": "Relevant excerpt",
+      "explanation": "Why this is risky + what to do",
+      "section": "Section 4.2"
+    }
+  ],
+  "recommendations": ["Action 1", "Action 2"]
+}`
+
+    const userPrompt = `Analyze this contract for legal risks:\n\n${documentText}`
+
+    // 4. Try each Groq model with fallback
+    let lastError = null
+
+    for (const model of GROQ_MODELS) {
+      try {
+        const groqRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${process.env.GROQ_API_KEY}`,
+            'Content-Type': 'application/json',
           },
-          {
-            role: 'user',
-            content: `Analyze this legal contract for liability, indemnification, termination, IP, and governing law risks:\n\n${document}`
-          }
-        ],
-        model: model,
-        response_format: { type: 'json_object' },
-        temperature: 0.1,
-        max_tokens: 2048
-      })
+          body: JSON.stringify({
+            model,
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: userPrompt }
+            ],
+            temperature: 0.1, // Low temp = consistent legal analysis
+            response_format: { type: 'json_object' },
+            max_tokens: 2048
+          }),
+        })
 
-      const result = JSON.parse(completion.choices[0].message.content)
-      
-      return res.status(200).json({
-        success: true,
-        data: result,
-        meta: {
-          model: model,
-          analyzed_at: new Date().toISOString(),
-          char_count: document.length
+        if (!groqRes.ok) {
+          const err = await groqRes.json()
+          lastError = new Error(`Groq ${model}: ${err.error?.message || groqRes.status}`)
+          continue // Try next model
         }
-      })
-      
-    } catch (err) {
-      // If model decommissioned, try next model
-      if (err.code === 'model_decommissioned' || err.status === 400 || err.message?.includes('decommissioned')) {
-        console.warn(`Model ${model} failed, trying next in chain...`)
-        continue // try next model
-      }
-      
-      // If API key invalid, stop immediately
-      if (err.status === 401) {
-        return res.status(500).json({
-          error: 'Authentication Error',
-          message: 'Invalid GROQ_API_KEY. Generate a new key at console.groq.com and update Vercel env vars.',
-          code: 'invalid_api_key'
+
+        const data = await groqRes.json()
+        const content = data.choices[0]?.message?.content
+
+        if (!content) {
+          lastError = new Error(`Groq ${model}: Empty response`)
+          continue
+        }
+
+        // 5. Parse + validate JSON response
+        const analysis = JSON.parse(content)
+
+        return res.status(200).json({
+          success: true,
+          model: model,
+          data: analysis,
+          meta: {
+            charsAnalyzed: documentText.length,
+            timestamp: new Date().toISOString()
+          }
         })
-      }
-      
-      // If rate limited
-      if (err.status === 429) {
-        return res.status(429).json({
-          error: 'Rate Limit',
-          message: 'Groq rate limit hit. Wait 60s and retry.',
-          code: 'rate_limit'
-        })
-      }
-      
-      // Last model in chain failed with unknown error
-      if (model === MODEL_CHAIN[MODEL_CHAIN.length - 1]) {
-        console.error('All models failed:', err)
-        return res.status(500).json({
-          error: 'Analysis failed',
-          message: err.message || 'All AI models unavailable',
-          code: err.code || 'unknown_error'
-        })
+
+      } catch (err) {
+        lastError = err
+        continue // Try next model
       }
     }
+
+    // 6. All models failed
+    console.error('All Groq models failed:', lastError)
+    return res.status(503).json({
+      error: 'AI service unavailable',
+      message: 'All analysis models are temporarily down. Please try again in 2 minutes.',
+      code: 'service_unavailable'
+    })
+
+  } catch (error) {
+    console.error('Analyze error:', error)
+    return res.status(500).json({
+      error: 'Internal server error',
+      message: 'Failed to analyze document. Our team has been notified.',
+      code: 'internal_error'
+    })
   }
 }

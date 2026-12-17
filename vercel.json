@@ -1,7 +1,7 @@
 {
   "functions": {
-    "api/v1/analyze.js": {
-      "maxDuration": 60
+    "api/**/*.js": {
+      "runtime": "nodejs18.x"
     }
   }
 }
